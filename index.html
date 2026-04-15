@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CYBERPUNK FARM</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+
+body{
+  font-family:Arial;
+  background:#050508;
+  color:#0ff;
+  overflow-x:hidden;
+}
+
+#loading{
+  position:fixed;
+  inset:0;
+  background:#000;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  z-index:9999;
+}
+.loader{
+  width:60px;
+  height:60px;
+  border:5px solid #111;
+  border-top:5px solid #0ff;
+  border-right:5px solid #ff00ff;
+  border-radius:50%;
+  animation:spin 1s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.wrapper{
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:15px;
+}
+
+.card{
+  width:100%;
+  max-width:380px;
+  padding:20px;
+  border-radius:20px;
+  background:rgba(0,0,0,0.7);
+  border:1px solid #0ff;
+  box-shadow:0 0 10px #0ff,0 0 20px #ff00ff,0 0 30px #00ff99;
+}
+
+h1,h2{
+  text-align:center;
+  margin-bottom:15px;
+  background:linear-gradient(90deg,#0ff,#ff00ff,#ffff00);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+
+input,select{
+  width:100%;
+  padding:12px;
+  margin:6px 0;
+  border-radius:10px;
+  border:1px solid #0ff;
+  background:#000;
+  color:#0ff;
+}
+
+button{
+  width:100%;
+  padding:12px;
+  margin-top:8px;
+  border-radius:10px;
+  border:none;
+  font-weight:bold;
+  cursor:pointer;
+  background:linear-gradient(90deg,#0ff,#00ff99);
+  color:#000;
+  box-shadow:0 0 10px #0ff;
+}
+
+canvas{
+  margin-top:10px;
+  background:#fff;
+  border-radius:10px;
+}
+
+.hidden{display:none;}
+
+#menuBtn{
+  position:fixed;
+  top:15px;
+  left:15px;
+  padding:10px;
+  font-size:20px;
+  background:#000;
+  color:#0ff;
+  border-radius:10px;
+  z-index:1001;
+}
+
+#sidebar{
+  position:fixed;
+  top:0;
+  left:-240px;
+  width:220px;
+  height:100%;
+  background:#000;
+  padding:80px 20px;
+  transition:0.3s;
+}
+
+#sidebar a{
+  display:block;
+  margin-bottom:12px;
+  color:#0ff;
+  text-decoration:none;
+}
+
+#overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.6);
+  display:none;
+}
+</style>
+</head>
+
+<body>
+
+<div id="loading"><div class="loader"></div></div>
+
+<div id="overlay" onclick="closeMenu()"></div>
+<div id="menuBtn" class="hidden" onclick="toggleMenu()">☰</div>
+
+<div id="sidebar" class="hidden">
+  <a onclick="goDashboard();closeMenu()">🏠 Dashboard</a>
+  <a onclick="scrollAdmin();closeMenu()">🔐 Admin</a>
+</div>
+
+<!-- LOGIN -->
+<div class="wrapper" id="loginWrap">
+  <div class="card">
+    <h2>LOGIN</h2>
+    <input id="username" placeholder="Username">
+    <input id="password" type="password" placeholder="Password">
+    <select id="role">
+      <option value="user">User</option>
+      <option value="admin">Admin</option>
+    </select>
+    <button onclick="login()">Masuk</button>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="wrapper hidden" id="appWrap">
+  <div class="card">
+    <h1>🐔 CYBER FARM</h1>
+
+    <input type="number" id="kilo" placeholder="Berat (Kg)">
+
+    <button onclick="simpanData()">Kirim Data</button>
+    <button onclick="loadData()">Refresh</button>
+    <button onclick="kirimWA()">WhatsApp</button>
+
+    <canvas id="chartCanvas"></canvas>
+
+    <div id="adminPanel" style="display:none; margin-top:10px;">
+      <h3>ADMIN PANEL</h3>
+      <table width="100%" border="1" style="color:#fff;">
+        <tbody id="tabelData"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const USER="admin";
+const PASS="admin789";
+let chart;
+
+function showLoading(){loading.style.display="flex";}
+function hideLoading(){loading.style.display="none";}
+window.onload=()=>setTimeout(hideLoading,700);
+
+// LOGIN
+function login(){
+  showLoading();
+  setTimeout(()=>{
+    let u=username.value.trim();
+    let p=password.value.trim();
+    let role=document.getElementById("role").value;
+
+    if(!u || !p){
+      alert("Isi username & password");
+      hideLoading();
+      return;
+    }
+
+    if(role==="admin"){
+      if(u===USER && p===PASS){
+        masuk("admin");
+      } else {
+        alert("Login admin salah");
+      }
+    } else {
+      masuk("user");
+    }
+
+    hideLoading();
+  },700);
+}
+
+function masuk(role){
+  loginWrap.classList.add('hidden');
+  appWrap.classList.remove('hidden');
+  sidebar.classList.remove('hidden');
+  menuBtn.classList.remove('hidden');
+
+  if(role==="admin"){
+    adminPanel.style.display="block";
+  }
+
+  loadData();
+}
+
+// SIMPAN
+function simpanData(){
+  showLoading();
+
+  fetch('https://sumedang-farm.great-site.net/api.php',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      kilo:kilo.value,
+      tanggal:new Date().toLocaleDateString()
+    })
+  }).then(()=>{
+    hideLoading();
+    alert("Data tersimpan");
+  });
+}
+
+// LOAD DATA
+function loadData(){
+  showLoading();
+
+  fetch('https://sumedang-farm.great-site.net/data.json')
+  .then(res=>res.json())
+  .then(data=>{
+
+    let labels=data.map(d=>d.tanggal);
+    let values=data.map(d=>d.kilo);
+
+    if(chart) chart.destroy();
+
+    chart=new Chart(document.getElementById('chartCanvas'),{
+      type:'line',
+      data:{
+        labels:labels,
+        datasets:[{label:'Kg',data:values,borderColor:'#0ff'}]
+      }
+    });
+
+    let html="";
+    data.forEach(d=>{
+      html+=`<tr><td>${d.tanggal}</td><td>${d.kilo}</td></tr>`;
+    });
+
+    tabelData.innerHTML=html;
+
+    hideLoading();
+  });
+}
+
+// DOWNLOAD CHART
+function downloadChart(){
+  let canvas = document.getElementById("chartCanvas");
+  let link = document.createElement('a');
+  link.download = 'laporan-ayam.png';
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+}
+
+// WHATSAPP MANUAL + GROUP
+function kirimWA(){
+  showLoading();
+
+  fetch('https://sumedang-farm.great-site.net/data.json')
+  .then(res=>res.json())
+  .then(data=>{
+
+    if(!data || data.length === 0){
+      alert("Data kosong");
+      hideLoading();
+      return;
+    }
+
+    let terakhir = data[data.length - 1];
+    let tanggal = new Date().toLocaleDateString();
+    let jam = new Date().toLocaleTimeString();
+
+    let text =
+`🐔 LAPORAN AYAM PETELUR
+
+📅 ${tanggal}
+⏰ ${jam}
+
+⚖️ Produksi: ${terakhir.kilo} Kg
+📊 Total Data: ${data.length} Hari
+
+https://sumedang-farm.great-site.net`;
+
+    downloadChart();
+
+    let daftarNomor = [
+      "6283195664588",
+      "6281297594193",
+      "6287781173131"
+    ];
+
+    daftarNomor.forEach((nomor, index)=>{
+      setTimeout(()=>{
+        window.open(`https://wa.me/${nomor}?text=${encodeURIComponent(text)}`);
+      }, index * 800);
+    });
+
+    setTimeout(()=>{
+      alert("Buka grup → paste pesan → kirim + lampirkan gambar grafik 👍");
+      window.open("https://chat.whatsapp.com/EudNHh9DrAb2wZA1MD4KsN");
+    }, daftarNomor.length * 800 + 1000);
+
+    hideLoading();
+  });
+}
+
+// AUTO JAM 18:00
+setInterval(()=>{
+  let now=new Date();
+  if(now.getHours()===18 && now.getMinutes()===0){
+    kirimWA();
+  }
+},60000);
+
+// MENU
+function toggleMenu(){
+  sidebar.style.left="0px";
+  overlay.style.display="block";
+}
+function closeMenu(){
+  sidebar.style.left="-240px";
+  overlay.style.display="none";
+}
+function goDashboard(){
+  appWrap.scrollIntoView({behavior:"smooth"});
+}
+function scrollAdmin(){
+  adminPanel.scrollIntoView({behavior:"smooth"});
+}
+</script>
+
+</body>
+</html>

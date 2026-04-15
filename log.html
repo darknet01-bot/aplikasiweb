@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LOG MONITORING</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:#050510;
+  color:#00fff7;
+  padding:15px;
+}
+
+/* TITLE */
+h1{
+  text-align:center;
+  margin-bottom:15px;
+  background:linear-gradient(90deg,#00fff7,#ff00ff);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+
+/* CARD */
+.box{
+  max-width:900px;
+  margin:auto;
+  background:rgba(0,0,0,0.9);
+  border:1px solid #00fff7;
+  border-radius:15px;
+  padding:15px;
+  box-shadow:0 0 25px #00fff7;
+}
+
+/* STAT */
+.stat{
+  display:flex;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  margin-bottom:15px;
+  font-size:14px;
+}
+
+/* TABLE */
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+}
+
+th,td{
+  border:1px solid #00fff7;
+  padding:8px;
+  text-align:center;
+}
+
+th{
+  background:#000;
+}
+
+/* STATUS */
+.ok{color:#00ff88;}
+.fail{color:#ff4444;}
+
+/* RESPONSIVE */
+@media(max-width:600px){
+  table{font-size:11px;}
+  .stat{flex-direction:column; gap:5px;}
+}
+</style>
+</head>
+
+<body>
+
+<h1>📊 MONITORING LOG WA</h1>
+
+<div class="box">
+
+  <div class="stat">
+    <div>📊 Total: <span id="total">0</span></div>
+    <div>✅ Berhasil: <span id="ok">0</span></div>
+    <div>❌ Gagal: <span id="fail">0</span></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>No</th>
+        <th>Waktu</th>
+        <th>Kg</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody id="logTable"></tbody>
+  </table>
+
+</div>
+
+<script>
+function loadLog(){
+  fetch('log.json')
+  .then(res=>res.json())
+  .then(data=>{
+
+    let html="";
+    let ok=0, fail=0;
+
+    data.slice().reverse().forEach((d,i)=>{
+      let statusClass = d.status.includes("BERHASIL") ? "ok" : "fail";
+
+      if(statusClass==="ok") ok++;
+      else fail++;
+
+      html+=`
+      <tr>
+        <td>${i+1}</td>
+        <td>${d.tanggal}</td>
+        <td>${d.kilo}</td>
+        <td class="${statusClass}">${d.status}</td>
+      </tr>`;
+    });
+
+    document.getElementById("logTable").innerHTML=html;
+    document.getElementById("total").innerText=data.length;
+    document.getElementById("ok").innerText=ok;
+    document.getElementById("fail").innerText=fail;
+
+  });
+}
+
+// AUTO REFRESH REALTIME
+setInterval(loadLog,5000);
+loadLog();
+</script>
+
+</body>
+</html>
