@@ -1,7 +1,7 @@
 import { useProduction } from "@/hooks/use-production";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Terminal, Activity, Plus, FileText, Settings, Trash2, Edit2, RotateCcw } from "lucide-react";
+import { Terminal, Activity, Plus, FileText, Settings, Trash2, Edit2, RotateCcw, Send } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { id } from "date-fns/locale";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip } from 'recharts';
@@ -10,11 +10,54 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+
+const WHATSAPP_PHONE_KEY = "cyber_farm_whatsapp_phone";
+const WHATSAPP_AUTO_KEY = "cyber_farm_whatsapp_auto";
+
+type ReportEntry = {
+  date: string;
+  cropName: string;
+  weight: number;
+  notes?: string;
+};
+
+function normalizeWhatsappNumber(value: string) {
+  const digits = value.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+  return digits;
+}
+
+function buildReportMessage(entry: ReportEntry) {
+  const reportDate = format(parseISO(entry.date), "dd MMMM yyyy", { locale: id });
+  return [
+    "LAPORAN PANEN CYBER FARM",
+    `Tanggal: ${reportDate}`,
+    `Komoditas: ${entry.cropName}`,
+    `Berat: ${entry.weight.toFixed(2)} KG`,
+    entry.notes ? `Catatan: ${entry.notes}` : "Catatan: -",
+    "",
+    `Dikirim otomatis dari Cyber Farm pada ${format(new Date(), "dd MMMM yyyy HH:mm", { locale: id })}`,
+  ].join("\n");
+}
+
+function openWhatsappReport(phoneNumber: string, entry: ReportEntry) {
+  const target = normalizeWhatsappNumber(phoneNumber);
+  if (!target) return false;
+  const message = encodeURIComponent(buildReportMessage(entry));
+  window.open(`https://wa.me/${target}?text=${message}`, "_blank", "noopener,noreferrer");
+  return true;
+}
 
 export default function Dashboard() {
   const { entries, addEntry, updateEntry, deleteEntry, resetDemoData, clearData, isLoaded } = useProduction();
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [whatsappPhone, setWhatsappPhone] = useState(() => localStorage.getItem(WHATSAPP_PHONE_KEY) || "");
+  const [autoSendWhatsapp, setAutoSendWhatsapp] = useState(() => localStorage.getItem(WHATSAPP_AUTO_KEY) === "true");
+  const [reportStatus, setReportStatus] = useState("");
 
   // Form state
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
@@ -65,10 +108,28 @@ export default function Dashboard() {
       updateEntry(editingId, payload);
     } else {
       addEntry(payload);
+      if (autoSendWhatsapp) {
+        const opened = openWhatsappReport(whatsappPhone, payload);
+        setReportStatus(opened ? "Laporan otomatis dibuka di WhatsApp." : "Nomor WhatsApp belum diatur.");
+      }
     }
     
     setIsAddOpen(false);
     resetForm();
+  };
+
+  const saveWhatsappSettings = () => {
+    const normalized = normalizeWhatsappNumber(whatsappPhone);
+    setWhatsappPhone(normalized);
+    localStorage.setItem(WHATSAPP_PHONE_KEY, normalized);
+    localStorage.setItem(WHATSAPP_AUTO_KEY, String(autoSendWhatsapp));
+    setReportStatus(normalized ? "Pengaturan WhatsApp tersimpan." : "Nomor WhatsApp dikosongkan.");
+    setIsSettingsOpen(false);
+  };
+
+  const sendExistingReport = (entry: ReportEntry) => {
+    const opened = openWhatsappReport(whatsappPhone, entry);
+    setReportStatus(opened ? "Laporan dibuka di WhatsApp." : "Nomor WhatsApp belum diatur.");
   };
 
   const resetForm = () => {
@@ -95,6 +156,40 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" className="border-primary/50 text-primary hover:bg-primary/20 rounded-none uppercase text-xs">
+                  <Settings className="w-4 h-4 mr-2" /> WhatsApp
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="bg-black border border-primary rounded-none sm:max-w-md shadow-[0_0_30px_rgba(0,255,0,0.15)]">
+                <DialogHeader>
+                  <DialogTitle className="text-primary font-mono uppercase tracking-wider border-b border-primary/30 pb-2">
+                    PENGATURAN LAPORAN WHATSAPP
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 py-4 font-mono">
+                  <div className="space-y-2">
+                    <Label htmlFor="whatsappPhone" className="text-primary/70 uppercase text-xs">Nomor Tujuan WhatsApp</Label>
+                    <Input id="whatsappPhone" placeholder="Contoh: 6281234567890" value={whatsappPhone} onChange={e => setWhatsappPhone(e.target.value)} className="bg-black border-primary/50 focus-visible:ring-primary rounded-none text-primary placeholder:text-primary/30" />
+                    <p className="text-xs text-primary/40">Gunakan format 62 atau awali dengan 08, sistem akan menyesuaikan.</p>
+                  </div>
+                  <div className="flex items-center justify-between border border-primary/20 p-3">
+                    <div>
+                      <Label htmlFor="autoSendWhatsapp" className="text-primary/70 uppercase text-xs">Laporan Otomatis</Label>
+                      <p className="text-xs text-primary/40 mt-1">Setiap entri baru langsung membuka laporan siap kirim di WhatsApp.</p>
+                    </div>
+                    <Switch id="autoSendWhatsapp" checked={autoSendWhatsapp} onCheckedChange={setAutoSendWhatsapp} />
+                  </div>
+                </div>
+                <DialogFooter className="border-t border-primary/30 pt-4">
+                  <Button variant="outline" onClick={() => setIsSettingsOpen(false)} className="rounded-none border-primary/50 hover:bg-primary/20 text-primary">BATAL</Button>
+                  <Button onClick={saveWhatsappSettings} className="rounded-none bg-primary text-black hover:bg-primary/80 font-bold">
+                    SIMPAN
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
             <Button variant="outline" size="sm" onClick={resetDemoData} className="border-primary/50 text-primary hover:bg-primary/20 rounded-none uppercase text-xs">
               <RotateCcw className="w-4 h-4 mr-2" /> Data Demo
             </Button>
@@ -144,6 +239,19 @@ export default function Dashboard() {
             </Dialog>
           </div>
         </header>
+
+        <Card className="bg-card border-primary/30 rounded-none shadow-[0_0_10px_rgba(0,255,0,0.05)]">
+          <CardContent className="p-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+              <div className="text-xs uppercase tracking-wider text-primary/70">Status Laporan WhatsApp</div>
+              <div className="text-sm text-primary">{whatsappPhone ? `Tujuan: +${normalizeWhatsappNumber(whatsappPhone)}` : "Nomor tujuan belum diatur"}</div>
+              {reportStatus && <div className="text-xs text-primary/50 mt-1">{reportStatus}</div>}
+            </div>
+            <div className={`text-xs uppercase border px-3 py-2 ${autoSendWhatsapp ? "border-primary/50 text-primary bg-primary/10" : "border-primary/20 text-primary/40"}`}>
+              {autoSendWhatsapp ? "AUTO REPORT: AKTIF" : "AUTO REPORT: MATI"}
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Top Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -230,7 +338,7 @@ export default function Dashboard() {
             <CardContent className="flex-1 p-0 overflow-y-auto custom-scrollbar">
               {entries.length > 0 ? (
                 <div className="divide-y divide-primary/10">
-                  {entries.sort((a, b) => b.createdAt - a.createdAt).map(entry => (
+                  {[...entries].sort((a, b) => b.createdAt - a.createdAt).map(entry => (
                     <div key={entry.id} className="p-3 hover:bg-primary/5 group transition-colors flex justify-between items-start">
                       <div>
                         <div className="text-xs text-primary/60 mb-1">{format(parseISO(entry.date), 'dd MMM yyyy', { locale: id })}</div>
@@ -241,7 +349,10 @@ export default function Dashboard() {
                         <div className="text-sm font-bold text-primary bg-primary/10 px-2 py-1 border border-primary/30 mb-2">
                           {entry.weight} KG
                         </div>
-                        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex gap-2 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button onClick={() => sendExistingReport(entry)} className="text-primary hover:text-primary/70 p-1" title="Kirim laporan WhatsApp">
+                            <Send className="w-3 h-3" />
+                          </button>
                           <button onClick={() => openEdit(entry)} className="text-primary hover:text-primary/70 p-1">
                             <Edit2 className="w-3 h-3" />
                           </button>

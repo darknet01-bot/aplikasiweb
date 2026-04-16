@@ -19,7 +19,7 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 
 ## Artifacts
 
-- **Cyber Farm** (`artifacts/cyber-farm`) — root web app for local-first farm production tracking. It uses React, localStorage persistence, Recharts visualizations, Indonesian UI copy, and a dark neon command-console visual style.
+- **Cyber Farm** (`artifacts/cyber-farm`) — root web app for local-first farm production tracking. It uses React, localStorage persistence, Recharts visualizations, Indonesian UI copy, WhatsApp report handoff, Android APK packaging with Capacitor, and a dark neon command-console visual style.
 - **API Server** (`artifacts/api-server`) — shared Express API service.
 - **Canvas** (`artifacts/mockup-sandbox`) — design/mockup sandbox.
 
@@ -31,5 +31,11 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 - `pnpm --filter @workspace/cyber-farm run dev` — run Cyber Farm locally
+- `CAPACITOR_BUILD=1 pnpm --filter @workspace/cyber-farm run build && pnpm --filter @workspace/cyber-farm exec cap sync android && cd artifacts/cyber-farm/android && ./gradlew assembleDebug` — rebuild Cyber Farm Android debug APK
+
+## Release Assets
+
+- `releases/cyber-farm-v1.0.0.apk` — initial Android APK.
+- `releases/cyber-farm-v1.0.1-whatsapp.apk` — Android APK with WhatsApp report handoff and automatic report opening.
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
